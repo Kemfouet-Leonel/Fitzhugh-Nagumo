@@ -1,0 +1,147 @@
+// Construction du maillage
+/* convective_rolls.edp Vortex caused by free convection
+ *
+ *  Solves the Laplace Equation on a parallel plate capacitor boundary.
+ *  P1 Elements are used in written in order to be plot with Matlab / Octave.
+ *
+ * Author: Chloros2 <chloros2@gmx.de>
+ * Created: 2018-05-19
+ *
+ * Copyright (C) 2018 Chloros2 <chloros2@gmx.de>
+ *
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hopeC that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see
+ * <https://www.gnu.org/licenses/>.
+ *
+ */
+
+ 
+
+include "ffmatlib.idp"
+
+load "UMFPACK64";
+
+// prametres 
+   real lambda=1;
+   real delta=0.005;
+   real gamma=0.01;
+   real beta = 0.1;
+   real T=1000;
+   int n = 270;
+   real d1=1e-5;
+   real d2=0;
+   real dt = 0.1;
+   real b=0.5;
+   int c=2;
+   int e=3;
+   int a=1;
+   real r=1.25;
+   int[int] dirhomo = [11,12,13,14];
+ 
+  border gg1(t=1.25, 0){x=0; y=t; label=11;};
+  border gg2(t=0, 2.5){x=t; y=0; label=12;};
+  border gg3(t=0, 1.25){x=2.5; y=t; label=13;};
+  border gg4(t=0, pi){x=r+r*cos(t); y=r+r*sin(t); label=14;};
+  
+  mesh Th=buildmesh( gg1(n)+gg2(n)+gg3(n)+gg4(2*n) );
+  plot(Th);
+
+   func data1 = a*( x<=r & y<=r );
+   func data2 = 0.1*(r<=y & y<r+sqrt(r^2-(r-x)^2) );
+   
+  // fespace
+  fespace Vh(Th,P2);
+   Vh u0=data1, v0=data2;
+     
+ cout<<"u0="<<u0<<endl;
+ cout<<"v0="<<v0<<endl;
+ 
+ plot(Th, u0, fill=1, dim=3);  
+ plot(Th, v0, fill=1, dim=3);
+
+  Th.nt;   // nombre de triangle
+  cout<<"Th.nt="<<Th.nt<<endl ; // On affiche Th.nt
+  Th.nv;   // nombre de noeuds
+  cout<<"Th.nv="<<Th.nv<<endl ; // On affiche Th.nv
+// Th[i][j];  // Sommet j du triangle i
+
+ Vh u1, v1, phi, u1chap, f0, f1;
+   
+ // Macro 
+ macro Grad2(phi)[dx(phi), dy(phi)] // EOM
+
+ // func f0 et f1
+   f0 = u0*(1-u0)*(u0-beta);
+   f1 = u1chap*(1-u1chap)*(u1chap-beta);
+   cout<<"f0="<<f0<<endl;
+   cout<<"f1="<<f1<<endl;
+
+ solve fhn1(v1, phi, solver=sparsesolver) = int2d(Th)(1/dt*u1*phi)-int2d(Th)(1/dt*u0*phi)
+                                       //    + int2d(Th)( Grad2(vb1)'*Grad2(phi) )   
+                                       //    + int2d(Th)( b*(dx(v1)*dx(phi)+dy(v1)*dy(phi)) )
+                                       //    + int2d(Th)( b*(dx(v0)*dx(phi)+dy(v0)*dy(phi)) )
+                                            + int2d(Th)( d2*b*Grad2(v1)'*Grad2(phi) ) 
+                                            + int2d(Th)( d2*b*Grad2(v0)'*Grad2(phi) ) 
+                                            - int2d(Th)(lambda*delta*u0*phi)-int2d(Th)(lambda*gamma*v1*phi)
+                                            + on(dirhomo, v1=0);
+  
+ solve fhn2(u1chap, phi, solver=sparsesolver) = int2d(Th)( 2/dt*u1chap*phi)-int2d(Th)(2/dt*u0*phi) 
+                                               + int2d(Th)(d1*Grad2(u1chap)'*Grad2(phi)) 
+                                               - int2d(Th)(lambda*(u0*(1-u0)*(u0-beta)-v1)*phi)
+                                               + on(dirhomo, u1chap=0);
+ 
+ solve fhn3(u1, phi, solver=sparsesolver) = int2d(Th)(1/dt*u1*phi)-int2d(Th)(1/dt*u0*phi)
+                                           + int2d(Th)( d1*b*Grad2(u1)'*Grad2(phi) ) 
+                                           + int2d(Th)( d1*b*Grad2(u0)'*Grad2(phi) ) 
+                                           - int2d(Th)(lambda*(f1-v1)*phi)
+                                           + on(dirhomo, u1=0);
+
+ plot(Th, u1, fill=1, dim=3);
+ //plot(u1chap);
+ plot(Th, v1, fill=1, dim=3);
+  
+  Vh u, v, uchap, ud, vd, f, G1, G2;
+
+    uchap = 1/2*(3*u1-u0);
+    f = uchap*(1-uchap)*(uchap-beta);
+
+  solve fhn4(v, phi, solver=sparsesolver) = int2d(Th)(1/dt*v*phi)-int2d(Th)(1/dt*v1*phi)
+                                            + int2d(Th)( d2*b*Grad2(v)'*Grad2(phi) ) 
+                                            + int2d(Th)( d2*b*Grad2(v1)'*Grad2(phi) ) 
+                                            - int2d(Th)(lambda*delta*u1*phi)-int2d(Th)(lambda*gamma*v*phi)
+                                            + on(dirhomo, v=0);
+
+ solve fhn5(u, phi, solver=sparsesolver) = int2d(Th)(1/dt*u*phi)-int2d(Th)(1/dt*u1*phi)
+                                         + int2d(Th)( d1*b*Grad2(u)'*Grad2(phi) ) 
+                                         + int2d(Th)( d1*b*Grad2(u1)'*Grad2(phi) ) 
+                                         - int2d(Th)(lambda*(f-v)*phi)
+                                         + on(dirhomo, u=0);
+  
+  for(real t=2; t<=T; t+=dt)
+   {    
+    fhn4;
+    fhn5;
+   
+    plot(u, wait=1, fill=1, value=1, cmm="t="+t+"[sec]");
+    u0 = u1;
+    u1 = u;
+    v0 = v1;
+    v1 = v;
+
+    uchap = 1/2*(3*u1-u0);
+    f = uchap*(1-uchap)*(uchap-beta);
+  };
+savemesh(Th,"maillage.msh");
+ffSaveVh(Th, Vh,"space_discret_vh.txt");
+ffSaveData(v, "fhn_data.txt");
+ffSaveData(u, "fhn_data.txt");

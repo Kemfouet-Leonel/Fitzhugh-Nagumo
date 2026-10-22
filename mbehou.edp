@@ -1,0 +1,50 @@
+// parametres
+ int n =100.;
+ real p=1.2;
+ real b=0.5;
+ real dt = 0.01;
+ real alpha=1.;
+ int[int] labs=[1,2,3,4];
+ mesh Th=square(n, n, [1*x,1*y], label=labs);
+// plot(Th);
+ fespace Vh(Th,P2);
+   Vh u, u0, v, up, f0,m,a,f1,a1,m1;
+   u0 = 2*x*y*(1-x)*(1-y);
+  plot(u0, fill=1,ps="u0", dim=3);
+  f0=u0*(1-u0);
+ cout<<"f0="<<f0<<endl;
+  m = int2d(Th)(u0);
+  cout<<"m="<<m<<endl;
+  a = 3+cos(m);
+  cout<<"a="<<a<<endl;
+
+ solve mb(up,v,solver=UMFPACK) = int2d(Th)(2*up*v/dt)-int2d(Th)(2*u0*v/dt)+int2d(Th)(a*( dx(up)*dx(v)+dy(up)*dy(v) ))
+               + int2d(Th)( alpha*abs(u0)^(p-1)*up*v ) - int2d(Th)(f0*v)
+               + on(labs, up=0);
+
+ plot(up, fill=1, dim=3);
+   m1 = int2d(Th)(up);
+  cout<<"m1="<<m1<<endl;
+   a1 = 3+cos(m1);
+  cout<<"a1="<<a1<<endl;
+   f1 = up*(1-up);
+
+ solve mmbehou(u,v,solver=UMFPACK) = int2d(Th)(u*v/dt)-int2d(Th)(u0*v/dt)+int2d(Th)(a1*b*(dx(u)*dx(v)+dy(u)*dy(v)))
+                    + int2d(Th)(a1*b*(dx(u0)*dy(v)+dy(u0)*dy(v))) + int2d(Th)(alpha*b*abs(up)^(p-2)*u*v)
+                    + int2d(Th)(alpha*b*abs(up)^(p-2)*u0*v) - int2d(Th)(f1*v)
+                    + on(labs, u=0);
+plot(u, fill=1, ps="u", dim=3);
+
+ Vh uu, upp,f,m2,a2;
+ 
+ upp = 1/2*(3*u-u0);
+  f = upp*(1-upp);
+  m2 = int2d(Th)(upp);
+  a2 = 3+cos(m2);
+
+ solve mbeh(uu,v,solver=UMFPACK) = int2d(Th)(uu*v/dt)-int2d(Th)(u*v/dt)+int2d(Th)(a2*b*(dx(uu)*dx(v)+dy(uu)*dy(v)))
+                  + int2d(Th)(a2*b*(dx(u)*dx(v)+dy(u)*dy(v))) + int2d(Th)(alpha*b*abs(upp)^(p-2)*uu*v)
+                  + int2d(Th)(alpha*b*abs(upp)^(p-2)*u*v) - int2d(Th)(f*v)
+                  + on(labs, uu=0);
+ 
+ plot(uu, wait=1, fill=1, dim=3);   

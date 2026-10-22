@@ -1,0 +1,158 @@
+ /* convective_rolls.edp Vortex caused by free convection
+ *
+ *  Solves the Laplace Equation on a parallel plate capacitor boundary.
+ *  P1 Elements are used in written in order to be plot with Matlab / Octave.
+ *
+ * Author: Chloros2 <chloros2@gmx.de>
+ * Created: 2018-05-19
+ *
+ * Copyright (C) 2018 Chloros2 <chloros2@gmx.de>
+ *
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hopeC that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see
+ * <https://www.gnu.org/licenses/>.
+ *
+ */
+
+include "ffmatlib.idp"
+
+ // prametres 
+   real lambda=1.;
+   real delta=5e-3;
+   real gamma=1e-2; 
+   real beta = 0.15;
+   real T=1;
+   real h = 1./2^5;
+   real n = 2*sqrt(2)/h;
+   real dt = 1e-1;
+   real p=T/dt;
+   real d1=1;
+   real d2=0;
+   real b=.5;
+   int c=2.;
+   int e=3.;
+   int a=1.;
+
+ // domaine
+   mesh Th=square(n,n,[-1+2*x, -1+2*y]);
+ 
+  // fespace
+  fespace Vh(Th,P2);
+   Vh  u0, v0, v1, u1, phi, u1chap, f, f1, f0, fex, u, v, up, g10, g20, g1, g2, uex, vex, u4, v4, e1, e2;
+      // conditions initiales
+     u0 = (x^2-1)*(y^2-1)*exp(-( (x-30)^2+(y-30)^2 )/16 ); 
+     v0 = 0*x*y;     
+     f0 = u0*(1-u0)*(u0-beta);    
+
+     u4 = (x^2-1)*(y^2-1)*exp(-( (x-30)^2+(y-30)^2 )/16 - 1*dt);
+     v4 = 2*(1*dt)*exp(-1*dt)*(x^2-1)*(y^2-1);
+   func f4 = u4*(1-u4)*(u4-beta);
+ //     cout<<"f0="<<f0<<endl;
+    g10 = -u4 + d1/4*u4 - 2*d1*(x^2+y^2-2)*exp(-( (x-30)^2+(y-30)^2 )/16 - 1*dt)
+          - d1/(8^2)*( (x-30)^2+(y-30)^2 )*u4
+          + d1/2*( x*(x-30)*(y^2-1) + y*(y-30)*(x^2-1) )
+          - lambda*(f4-v4);
+
+     g20 = 2*exp(-1*dt)*(x-1)*(x+1)*(y-1)*(y+1)-v4-4*d2*dt*exp(-1*dt)*( x^2+y^2-2 )
+           - lambda*( delta*u4-gamma*v4 );
+
+  savemesh(Th,"kemfhn.msh");
+  ffSaveVh(Th,Vh,"kemfhn_Vh.txt");
+  ffSaveData(u0,"kemfhn_u0.txt");
+  ffSaveData(v0,"kemfhn_v0.txt");
+
+ // Macro 
+ macro Grad2(phi)[dx(phi), dy(phi)] // EOM
+   
+ solve kemfhn1(v1, phi, solver=GMRES) = int2d(Th)( v1*phi/dt+d2*b*Grad2(v1)'*Grad2(phi))
+                                            - int2d(Th)( v0*phi/dt-d2*b*Grad2(v0)'*Grad2(phi))
+                                            - int2d(Th)( lambda*delta*u0*phi )+int2d(Th)( lambda*gamma*v1*phi )
+                                            - int2d(Th)( g20*phi )
+                                            + on(1,2,3,4, v1=0);
+  
+ solve kemfhn2(u1chap, phi, solver=GMRES) = int2d(Th)( c*u1chap*phi/dt+d1*Grad2(u1chap)'*Grad2(phi) )
+                                             -int2d(Th)( c*u0*phi/dt ) 
+                                               - int2d(Th)(lambda*f0*phi) + int2d(Th)(lambda*v1*phi)
+                                               - int2d(Th)( g10*phi )
+                                               + on(1,2,3,4, u1chap=0);
+ 
+  f1 = -u1chap^3+(1+beta)*u1chap^2-beta*u1chap;
+ //    cout<<"f1="<<f1<<endl;
+
+ solve kemfhn3(u1, phi, solver=GMRES) = int2d(Th)(u1*phi/dt+d1*b*Grad2(u1)'*Grad2(phi))
+                                         - int2d(Th)(u0*phi/dt-d1*b*Grad2(u0)'*Grad2(phi)) 
+                                         - int2d(Th)(lambda*f1*phi) + int2d(Th)( lambda*v1*phi )
+                                         - int2d(Th)( g10*phi )
+                                         + on(1,2,3,4, u1=0);
+  
+ problem kemfhn4(v, phi, solver=GMRES) = int2d(Th)(v*phi/dt+d2*b*Grad2(v)'*Grad2(phi))
+                                            - int2d(Th)(v1*phi/dt-d2*b*Grad2(v1)'*Grad2(phi)) 
+                                            - int2d(Th)(lambda*delta*u1*phi) + int2d(Th)(lambda*gamma*v*phi)
+                                            - int2d(Th)( g2*phi )
+                                            + on(1,2,3,4, v=0);
+   
+ problem kemfhn5(u, phi, solver=GMRES) = int2d(Th)(u*phi/dt + d1*b*Grad2(u)'*Grad2(phi))
+                                         - int2d(Th)(u1*phi/dt - d1*b*Grad2(u1)'*Grad2(phi)) 
+                                         - int2d(Th)(lambda*f*phi) + int2d(Th)( lambda*v*phi )
+                                         - int2d(Th)( g1*phi )
+                                         + on(1,2,3,4, u=0); 
+ 
+   up = b*(e*u1-u0);
+   f = -up^3+(1+beta)*up^2-beta*up;  
+
+  for(int i=2; i<=p; i++)
+   {
+                    
+   uex = (x^2-1)*(y^2-1)*exp(-( (x-30)^2+(y-30)^2 )/16 - i*dt);
+   vex = 2*(i*dt)*exp(-i*dt)*(x^2-1)*(y^2-1); 
+
+   fex = uex*(1-uex)*(uex-beta);
+   g1 = -uex + d1/4*uex - 2*d1*(x^2+y^2-2)*exp(-( (x-30)^2+(y-30)^2 )/16 - i*dt)
+          - d1/(8^2)*( (x-30)^2+(y-30)^2 )*uex
+          + d1/2*( x*(x-30)*(y^2-1) + y*(y-30)*(x^2-1) )
+         - lambda*( fex - vex );
+
+   g2 = 2*exp(-i*dt)*(x^2-1)*(y^2-1)-vex-4*d2*(i*dt)*exp(-i*dt)*( x^2 + y^2 - 2 )
+            - lambda*(delta*uex - gamma*vex );                    
+
+    kemfhn4;
+    kemfhn5;
+
+     plot(uex, wait=1, fill=1, dim=3, cmm="t="+i+"[sec]");
+     plot(u, wait=1, fill=1, dim=3, cmm="t="+i+"[sec]");
+
+      v1=v;
+      u0=u1;
+      u1=u;
+
+    up = b*(e*u1-u0);
+    f = up*(1-up)*(up-beta);
+
+   ffSaveData(u,"kemfhn_u.txt");
+   ffSaveData(v,"kemfhn_v.txt");
+   ffSaveData(uex,"kemfhn_uex.txt");
+   ffSaveData(vex,"kemfhn_vex.txt");
+    };
+      e1 = uex-u;  e2 = vex-v;
+   real errL2u=sqrt( int2d(Th)( e1'*e1 ) );
+   real errL2v=sqrt( int2d(Th)( e2'*e2 ) );
+   real errH10u = sqrt( int2d(Th)( Grad2(e1)'*Grad2(e1) ) );
+   real errH10v = sqrt( int2d(Th)( Grad2(e2)'*Grad2(e2) ) );
+   real errH1u = sqrt( int2d(Th)( e1'*e1 ) + int2d(Th)( Grad2(e1)'*Grad2(e1) ) );
+   real errH1v = sqrt( int2d(Th)( e2'*e2 ) + int2d(Th)( Grad2(e2)'*Grad2(e2) ) );
+
+    Vh h0=hTriangle;
+  cout <<"h="<<h<<", h0="<<h0[].max<<", l2erru = "<< errL2u <<", L2errv="<<errL2v<< endl;
+  cout <<"h="<<h<<", h0="<<h0[].max<<", H10erru = "<< errH10u <<", H10errv="<<errH10v<< endl;
+  cout <<"h="<<h<<", h0="<<h0[].max<<", H1rru = "<< errH1u <<", H1errv="<<errH1v<< endl;
+  cout <<"h="<<h<<", h0="<<h0[].max<<", Linferru = "<< e1[].linfty <<", Linferrv="<<e2[].linfty<< endl;

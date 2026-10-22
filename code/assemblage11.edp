@@ -1,0 +1,246 @@
+ /* convective_rolls.edp Vortex caused by free convection
+ *
+ *  Solves the Laplace Equation on a parallel plate capacitor boundary.
+ *  P1 Elements are used in written in order to be plot with Matlab / Octave.
+ *
+ * Author: Chloros2 <chloros2@gmx.de>
+ * Created: 2018-05-19
+ *
+ * Copyright (C) 2018 Chloros2 <chloros2@gmx.de>
+ *
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hopeC that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see
+ * <https://www.gnu.org/licenses/>.
+ *
+ */
+
+include "ffmatlib.idp"
+
+//load "UMFPACK64";
+
+real cpuStart = clock(); 
+
+// Paramètres 
+real sigmag = 1.0;         
+real alpha = 0.5;          
+real k0 = 1;            
+real F = 96485.0;          
+real R = 8.31451;          
+real T = 293.15;         
+int ze = 1;                
+real D = 1e-5;             
+real S = 2.54e-2;          
+real E0 = 0.013;          
+real Cox0 = 6.1e-8;        
+real Cred0 = 0.0;                
+real epsilon = 8.85e-12;   
+real fRT = ze*F/(R*T);      
+
+real Ei = -0.3;            
+real Ef = 0.2;             
+real vScan = 0.04;         
+real tCycle = 2.0 * (Ef - Ei) / vScan; 
+int Nx = 50;               
+int steps = 100;           
+real dt = tCycle / steps;     
+
+// Dimension du domaine 
+real l3 = 6.0*sqrt(D*tCycle);   // longueur du bloc 3
+real l1 = l3/10.0;              // longueur du bloc 1
+real l2 = l3/20.0;              // longueur du bloc 2
+real H  = l3/2;  
+
+real ll1 = l1;
+real ll2 = l1 + l2;
+real ll3 = l1 + l2 + l3;          
+
+// domaine global
+border G1(t=H, 0){x=0; y=t; label=1;}
+border G2(t=0, ll1){x=t; y=0; label=2;}
+border G3(t=ll1, ll2){x=t; y=0; label=3;}
+border G4(t=ll2, ll3){x=t; y=0; label=4;}
+
+border G5(t=0, H){x=ll3; y=t; label=5;}
+border G6(t=ll3, ll2){x=t; y=H; label=6;}
+border G7(t=ll2, ll1){x=t; y=H; label=7;}
+border G8(t=ll1, 0){x=t; y=H; label=8;}
+
+// Interfaces
+border G9(t=0, H){x=ll1; y=t; label=28;}
+border G10(t=0, H){x=ll2; y=t; label=612;}
+
+mesh Th = buildmesh( G1(Nx) + G2(Nx) + G3(Nx) + G4(Nx) +
+        G5(Nx) + G6(Nx) + G7(Nx) + G8(Nx)  
+      + G9(5*Nx) + G10(5*Nx) );
+
+ plot(Th);   
+ 
+savemesh(Th,"assemblage.msh"); 
+
+// régions internes
+int electrode = Th(l1/2.0, H/2.0).region;
+int DCE = Th(l1 + l2/2.0, H/2.0).region;
+int electrolyte = Th(l1 + l2 + l3/2.0, H/2.0).region;
+
+// sous-domaines
+mesh Th1 = trunc(Th, region == electrode);
+mesh Th2 = trunc(Th, region == DCE);
+mesh Th3 = trunc(Th, region == electrolyte);
+
+// ESPACES D'APPROXIMATION 
+fespace Wh1(Th1, P1);  Wh1 E, vE;                  
+fespace Wh2(Th2, P1);  Wh2 u, vu;                  
+fespace Wh3(Th3, P1);  Wh3 Cox, Cred, vox, vred;   
+Wh3 CoxOld = Cox0, CredOld = Cred0;   
+
+
+ savemesh(Th1,"bloc1.msh");
+ ffSaveVh(Th1,Wh1,"bloc_Wh1.txt");
+ savemesh(Th2,"bloc2.msh");
+ ffSaveVh(Th2,Wh2,"bloc_Wh2.txt");
+ savemesh(Th3,"bloc3.msh");
+ ffSaveVh(Th3,Wh3,"bloc_Wh3.txt");
+
+   // variable pour conserver les différents coordonnées des sommets
+  Wh1 XMesh = x;                Wh2 XXMesh = x;          
+  Wh1 YMesh = y;                Wh2 YYMesh = y;
+  
+real Q; 
+func real rho(real xx, real t) {     // densité de charge
+    if(xx < l1 + 1e-8) return -Q/H;
+    if(xx > ll2 - 1e-8) return Q/H;
+    else return 0.0; 
+}
+
+real kf, kb, t, I, Eram;;  
+real picb=0, pich=0;      // pic bas et pic haut    
+
+real[int] tabE(steps+1), tabTime(steps+1), tabI(steps+1);
+real[int] tabcox(steps+1), tabcred(steps+1);
+
+
+// BOUCLE TEMPORELLE DE RÉSOLUTION
+for (int n=0; n<=steps; n++) {
+    t = n*dt;                  
+
+    // Trame de potentiel
+    if (t <= tCycle/2.0) Eram = Ef - vScan*t;
+      else Eram = Ei + vScan*(t - tCycle/2.0); 
+   
+    // Calcul des constantes de vitesse
+    kf = k0 * exp(-alpha * fRT * (Eram - E0));
+    kb = k0 * exp((1.0-alpha) * fRT * (Eram - E0));
+
+   // Electrolyte
+      solve Electrolyte([Cox, Cred], [vox, vred]) = 
+         int2d(Th3)( (Cox*vox + Cred*vred)/dt ) 
+       - int2d(Th3)( (CoxOld*vox + CredOld*vred)/dt )
+       + int2d(Th3)( D * (dx(Cox)*dx(vox) + dy(Cox)*dy(vox)) )
+       + int2d(Th3)( D * (dx(Cred)*dx(vred) + dy(Cred)*dy(vred)) )
+
+       + int1d(Th3, 612)( (kf*Cox - kb*Cred)*(vox - vred) )  // Interface
+       + int1d(Th3, 4, 5, 6)( 0*vox + 0*vred );
+
+     // Évaluation de l'intensité du courant 
+      I = ze*F*S*int1d(Th3, 612)( (kf*Cox - kb*Cred)/H );
+      Q = I*t;  
+      
+   // Extraction des concentrations moyennes locales à l'interface
+     real CoxSurf = int1d(Th3, 612)(Cox)/H;
+     real CredSurf = int1d(Th3, 612)(Cred)/H; 
+
+      // Double couche
+    //     Wh2 CoxInterface = Cox,  CredInterface = Cred;
+      solve DCE(u, vu) = 
+         int2d(Th2)( epsilon*(dx(u)*dx(vu) + dy(u)*dy(vu)) )
+       - int2d(Th2)( rho(x, t)*vu / epsilon )
+       + int1d(Th2, 3, 7)( 0*vu )
+       + int1d(Th2, 612)( (kf*CoxSurf - kb*CredSurf)* vu );
+
+      //  Électrode graphène 
+        Wh1 uInterface = u;
+   solve Electrode(E, vE) = 
+         int2d(Th1)( sigmag*(dx(E)*dx(vE) + dy(E)*dy(vE)) )
+       + int1d(Th1, 28)(  epsilon*(dx(uInterface)*N.x + dy(uInterface)*N.y)*vE )   
+       + int1d(Th1, 8, 2)( 0*vE )
+       + on(28, E = uInterface)
+       + on(1, E = Eram);
+               
+              
+    // sauvegarde dans des tableaux          
+     tabI[n]    = I; 
+     tabE[n]    = Eram;
+     tabTime[n] = t;
+     tabcox[n] = CoxSurf;
+     tabcred[n] = CredSurf;
+
+    // Mise à jour
+      CoxOld = Cox;
+      CredOld = Cred;
+
+    // calcul des valeurs des pics
+     if(I > pich) pich = I;
+     if(I < picb) picb = I;
+
+    // plot
+   plot(E, fill=1, value=1);   
+}
+
+  // Exportation 
+    ffSaveData(E,"bloc1_E.txt");
+    ffSaveData(u,"bloc2_u.txt");
+    ffSaveData(Cox,"bloc3_Cox.txt");
+    ffSaveData(Cred,"bloc3_Cred.txt");
+
+  plot(E, fill=1, value=1); 
+     exec("sleep 3");
+  plot(u, fill=1, value=1);
+     exec("sleep 3");
+  plot([tabTime, tabI]);
+     exec("sleep 3"); 
+  plot([tabTime, tabcox], [tabTime, tabcred]);
+     exec("sleep 3");
+  plot([tabE, tabI]);
+     
+        
+         // sauvegarde fichier electrode
+      ofstream bloc1("bloc1.txt");    
+      bloc1 << "# x     y     E" << endl;
+        for (int i = 0; i < Wh1.ndof; i++) {
+        bloc1 << XMesh[][i] << "         " << YMesh[][i] << "       " << E[][i] << endl;
+     }   
+
+     // sauvegarde fichier double couche
+      ofstream bloc2("bloc2.txt"); 
+        bloc2 << "# x     y     u" << endl;
+        for (int i = 0; i < Wh2.ndof; i++) {
+          bloc2 << XXMesh[][i] << "     " << YYMesh[][i] << "      " << u[][i] << endl;
+    }
+
+     // sauvegarde fichier electrolyte
+     ofstream bloc3("bloc3.txt");
+        bloc3 << "# Temps     potentiel    Intensite      oxydant       reduit" << endl;
+        for (int i = 0; i < steps; i++){
+           bloc3 << tabTime[i] << "       " << tabE[i] << "     " << tabI[i] << "          " 
+                 << tabcox[i] << "       " << tabcred[i] << endl;
+}
+ 
+  // Affichage des valeurs des pics
+   cout << "pic haut : " << pich << "A" << endl;
+   cout << "pic bas : " << picb << "A" << endl;
+   cout << "Difference pic : " << abs(pich-picb) << "A" << endl;
+
+// Temps d'execution
+real cpuEnd = clock();
+real duration = cpuEnd - cpuStart;
+cout << "duree d'execution du script :" << duration << " secondes." << endl;

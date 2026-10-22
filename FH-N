@@ -1,0 +1,114 @@
+// Parameters
+  real lambda = 1;
+  real delta = 0.005;
+  real gamma = 0.001;
+  real dt = 0.1;
+  real beta =0.1;
+  real T = 1000;  
+  
+ // mesh
+  border a0(t=0, 1.25){x=t; y=0; label=11;};
+  border a1(t=0, 1.25){x=1.25; y=t; label=12;};
+  border a2(t=1.25, 0){x=t; y=1.25; label=13;};
+  border a3(t=1.25, 0){x=0; y=t; label=14;};
+ 
+  mesh Tha=buildmesh(a0(50) + a1(50) + a2(50) + a3(50));
+//  plot(Tha,cmm="1");
+
+ border b0(t=1.25, 2.5){x=t; y=0; label=21;};
+ border b1(t=0, 1.25){x=2.5; y=t; label=22;};
+ border b2(t=2.5, 1.25){x=t; y=1.25; label=23;};
+ border b3(t=0, 1.25){x=1.25; y=1.25-t; label=24;};
+
+ mesh Thb = buildmesh( b0(50)+b1(50)+b2(50)+b3(50) );
+// plot(Thb,cmm="2");
+
+ border c0(t=1.25, 2.5){x=t; y=1.25; label=31;};
+ border c1(t=1.25, 2.5){x=2.5; y=t; label=32;};
+ border c2(t=2.5, 1.25){x=t; y=2.5; label=33;};
+ border c3(t=2.5, 1.25){x=1.25; y=t; label=34;};
+
+ mesh Thc = buildmesh( c0(50)+c1(50)+c2(50)+c3(50) );
+// plot(Thc,cmm="3");
+
+ border d0(t=0, 1.25){x=t; y=1.25; label=41;};
+ border d1(t=1.25, 2.5){x=1.25; y=t; label=42;};
+ border d2(t=1.25, 0){x=t; y=2.5; label=43;};
+ border d3(t=2.5, 1.25){x=0; y=t; label=44;};
+
+ mesh Thd = buildmesh( d0(50)+d1(50)+d2(50)+d3(50) );
+// plot(Thd,cmm="4");
+
+ mesh Th = Tha+Thb+Thc+Thd;
+ plot(Th);
+
+ //fespace
+  fespace Vh1(Tha,P2);
+  Vh1  u0=1;
+  fespace Vh3(Thc,P2);
+  Vh3  v0=0.1;
+  
+
+ fespace Vh(Th,P2);
+ Vh phi, f0,  u1, v1, ud, ub, vd, vb;
+  plot(Th, u0, fill=1);
+  plot(Th, v0, fill =1);
+
+    f0 = u0*(1-u0)*(u0-beta);
+    ud = 1/dt*(u1-u0); 
+    vd = 1/dt*(v1-v0);
+ //   ub = 1/2*(u1+u0);
+    vb = 1/2*(v1+v0); 
+ 
+ // Macro 
+ macro Grad2(u)[dx(u), dy(u)] // EOM
+
+ problem FH1(v1, phi, solver = UMFPACK) = int2d(Th)(vd*phi) + int2d(Th)( Grad2(vb)'*Grad2(phi) ) 
+                                        - int2d(Th)(lambda*delta*u0*phi) + int2d(Th)(lambda*gamma*v1*phi)
+                                        + on(11,14,21,22,32,33,43,44, v1=0);
+
+ problem FH2(u1, phi, solver = UMFPACK) = int2d(Th)(2*ud*phi) + int2d(Th)( Grad2(u1)'*Grad2(phi) ) 
+                                        - int2d(Th)(lambda*f0*phi) + int2d(Th)(lambda*v1*phi)
+                                        + on(11,14,21,22,32,33,43,44, u1=0);
+
+ FH1;
+ FH2;
+ plot(u1, v1);
+
+ Vh u, v, f, udd, vdd, ubb, vbb, uchap;
+
+  for(real t=2; t<=T; t+=dt)
+   {
+    udd = 1/dt*(u-u1);
+    vdd = 1/dt*(v-v1);
+    ubb = 1/2*(u+u1);
+    vbb = 1/2*(v+v1);
+    uchap = 1/2*(3*u1-u0);
+   f = uchap*(1-uchap)*(uchap-beta);
+  
+   problem FHn3(v, phi, solver= UMFPACK) = int2d(Th)(vdd*phi) + int2d(Th)( Grad2(vbb)'*Grad2(phi) ) 
+                                         - int2d(Th)(lambda*delta*u0*phi) + int2d(Th)(lambda*gamma*v*phi)
+                                         + on(11,14,21,22,32,33,43,44, v=0);
+    
+   problem FHn4(u, phi, solver= UMFPACK) = int2d(Th)(udd*phi) + int2d(Th)( Grad2(ubb)'*Grad2(phi) )
+                                         - int2d(Th)(lambda*f*phi) + int2d(Th)(lambda*v*phi)
+                                         + on(11,14,21,22,32,33,43,44, u=0);
+                                                                                      
+   FHn3;
+   FHn4;
+   plot(u, v, wait=1, cmm="t="+t+"[sec]" );
+   
+   u0 = u1;
+   v0 = v1;
+   u1 = u;
+   v1 = v;
+
+  };
+
+
+
+
+
+
+
+

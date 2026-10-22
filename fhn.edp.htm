@@ -1,0 +1,196 @@
+<html>
+<head>
+<html>
+<head>
+<meta http-equiv="Content-type" content="text/html; charset=UTF-8">
+<style>
+body{
+color:black;
+background:white;
+}
+p.script{font-family:"Courier New",Courier,monospace;font-size:small}
+span.A{color:Black;}
+span.B{color:DarkMagenta;font-style:italic}
+span.C{color:DarkGreen;font-weight:bold}
+span.D{color:DarkBlue;font-style:italic}
+span.E{color:Blue;font-weight:bold}
+span.F{color:Blue}
+span.G{color:Black;font-weight:bold}
+span.H{color:Black;font-weight:bold}
+span.I{background-color:Red;color:Black;font-weight:bold}
+p.output{font-family:"Courier New",Courier,monospace;font-size:50%;color:Black}
+</style>
+</head>
+<body>
+<p class=script>
+</span><span class=B>/* convective_rolls.edp Vortex caused by free convection<br>
+ *<br>
+ *  Solves the Laplace Equation on a parallel plate capacitor boundary.<br>
+ *  P1 Elements are used in written in order to be plot with Matlab / Octave.<br>
+ *<br>
+ * Author: Chloros2 <chloros2@gmx.de><br>
+ * Created: 2018-05-19<br>
+ *<br>
+ * Copyright (C) 2018 Chloros2 <chloros2@gmx.de><br>
+ *<br>
+ * This program is free software: you can redistribute it and/or modify it<br>
+ * under the terms of the GNU General Public License as published by<br>
+ * the Free Software Foundation, either version 3 of the License, or<br>
+ * (at your option) any later version.<br>
+ *<br>
+ * This program is distributed in the hopeC that it will be useful, but<br>
+ * WITHOUT ANY WARRANTY; without even the implied warranty of<br>
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the<br>
+ * GNU General Public License for more details.<br>
+ *<br>
+ * You should have received a copy of the GNU General Public License<br>
+ * along with this program.  If not, see<br>
+ * <https://www.gnu.org/licenses/>.<br>
+ *<br>
+ */</span><span class=A><br>
+<br>
+</span><span class=C>include "ffmatlib.idp"</span><span class=A><br>
+<br>
+</span><span class=G>load</span><span class=A> </span><span class=D>"UMFPACK64"</span><span class=A>;<br>
+<br>
+ </span><span class=B>// prametres </span><span class=A><br>
+   </span><span class=G>real</span><span class=A> </span><span class=F>lambda</span><span class=A>=1;<br>
+   </span><span class=G>real</span><span class=A> </span><span class=F>delta</span><span class=A>=0.005;<br>
+   </span><span class=G>real</span><span class=A> </span><span class=F>gamma</span><span class=A>=0.01;<br>
+   </span><span class=G>real</span><span class=A> </span><span class=F>beta</span><span class=A> = 0.1;<br>
+   </span><span class=G>real</span><span class=A> </span><span class=F>T</span><span class=A>=10;<br>
+   </span><span class=G>int</span><span class=A> </span><span class=F>n</span><span class=A> = 500;<br>
+   </span><span class=G>real</span><span class=A> </span><span class=F>dt</span><span class=A> = 0.1;<br>
+   </span><span class=G>real</span><span class=A> </span><span class=F>b</span><span class=A>=0.5;<br>
+   </span><span class=G>int</span><span class=A> </span><span class=F>c</span><span class=A>=2;<br>
+   </span><span class=G>int</span><span class=A> </span><span class=F>e</span><span class=A>=3;<br>
+   </span><span class=G>real</span><span class=A> </span><span class=F>s</span><span class=A>=0.1;<br>
+   </span><span class=G>int</span><span class=A> </span><span class=F>a</span><span class=A>=1;<br>
+   </span><span class=G>real</span><span class=A> </span><span class=F>r</span><span class=A>=1.25;<br>
+   </span><span class=G>int</span><span class=A> </span><span class=F>dirhomo</span><span class=A> = 1;<br>
+</span><span class=B>//   real cpu=clock(); // get the clock in second</span><span class=A><br>
+<br>
+   </span><span class=G>border</span><span class=A> </span><span class=F>gg</span><span class=A>(</span><span class=F>t</span><span class=A>=0, 2*</span><span class=G>pi</span><span class=A>){</span><span class=G>x</span><span class=A>=</span><span class=F>r</span><span class=A>+</span><span class=F>r</span><span class=A>*</span><span class=G>cos</span><span class=A>(</span><span class=F>t</span><span class=A>); </span><span class=G>y</span><span class=A>=</span><span class=F>r</span><span class=A>+</span><span class=F>r</span><span class=A>*</span><span class=G>sin</span><span class=A>(</span><span class=F>t</span><span class=A>); </span><span class=G>label</span><span class=A>=</span><span class=F>dirhomo</span><span class=A>;};<br>
+   </span><span class=G>mesh</span><span class=A> </span><span class=F>Th</span><span class=A> = </span><span class=G>buildmesh</span><span class=A>( </span><span class=F>gg</span><span class=A>(</span><span class=F>n</span><span class=A>) );<br>
+</span><span class=B>//   plot(Th); </span><span class=A><br>
+   </span><span class=G>func</span><span class=A> </span><span class=F>data1</span><span class=A> = </span><span class=F>a</span><span class=A>*( ( </span><span class=F>r</span><span class=A>-</span><span class=G>sqrt</span><span class=A>(</span><span class=F>r</span><span class=A>^2-(</span><span class=F>r</span><span class=A>-</span><span class=G>y</span><span class=A>)^2)<</span><span class=G>x</span><span class=A><=</span><span class=F>r</span><span class=A> ) & ( </span><span class=F>r</span><span class=A>-</span><span class=G>sqrt</span><span class=A>(</span><span class=F>r</span><span class=A>^2-(</span><span class=F>r</span><span class=A>-</span><span class=G>x</span><span class=A>)^2)<</span><span class=G>y</span><span class=A><=</span><span class=F>r</span><span class=A> ) );<br>
+   </span><span class=G>func</span><span class=A> </span><span class=F>data2</span><span class=A> = </span><span class=F>s</span><span class=A>*( ( </span><span class=F>r</span><span class=A>-</span><span class=G>sqrt</span><span class=A>(</span><span class=F>r</span><span class=A>^2-(</span><span class=F>r</span><span class=A>-</span><span class=G>y</span><span class=A>)^2)<</span><span class=G>x</span><span class=A><=</span><span class=F>r</span><span class=A>+</span><span class=G>sqrt</span><span class=A>(</span><span class=F>r</span><span class=A>^2-(</span><span class=F>r</span><span class=A>-</span><span class=G>y</span><span class=A>)^2) ) & ( </span><span class=F>r</span><span class=A><=</span><span class=G>y</span><span class=A><</span><span class=F>r</span><span class=A>+</span><span class=G>sqrt</span><span class=A>(</span><span class=F>r</span><span class=A>^2-(</span><span class=F>r</span><span class=A>-</span><span class=G>x</span><span class=A>)^2) )  );<br>
+</span><span class=B>//   func data2 = 1*( (r-sqrt(r^2-(r-y)^2)<x & x<r+sqrt(r^2-(r-y)^2) ) & (r<=y & y<r+sqrt(r^2-(r-x)^2) ) ); </span><span class=A><br>
+ </span><span class=B>//  (r-sqrt(r^2-(r-y)^2)<x<=r+sqrt(r^2-(r-y)^2) )</span><span class=A><br>
+ <br>
+  </span><span class=B>// fespace</span><span class=A><br>
+  </span><span class=G>fespace</span><span class=A> </span><span class=E>Vh</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>P2</span><span class=A>); <br>
+<br>
+   </span><span class=E>Vh</span><span class=A> </span><span class=F>u0</span><span class=A>=</span><span class=F>data1</span><span class=A>, </span><span class=F>v0</span><span class=A>=</span><span class=F>data2</span><span class=A>;     <br>
+ </span><span class=G>cout</span><span class=A><<</span><span class=D>"u0="</span><span class=A><<</span><span class=F>u0</span><span class=A><<</span><span class=G>endl</span><span class=A>;   <br>
+ </span><span class=G>cout</span><span class=A><<</span><span class=D>"v0="</span><span class=A><<</span><span class=F>v0</span><span class=A><<</span><span class=G>endl</span><span class=A>;<br>
+</span><span class=B>// cout<<"number of element of Vh="<<Vh.nt<<endl;</span><span class=A><br>
+</span><span class=B>// cout<<"number of degrees of freedom or unknown="<<Vh.ndof<<endl; </span><span class=A><br>
+</span><span class=B>// cout<<"number of degrees of freedom on one element="<<Vh.ndofK<<endl; </span><span class=A><br>
+<br>
+ </span><span class=E>Vh</span><span class=A> </span><span class=F>u1</span><span class=A>, </span><span class=F>v1</span><span class=A>, </span><span class=F>phi</span><span class=A>, </span><span class=F>u1chap</span><span class=A>, </span><span class=F>vd1</span><span class=A>, </span><span class=F>ud0</span><span class=A>, </span><span class=F>ud1</span><span class=A>, </span><span class=F>vb1</span><span class=A>, </span><span class=F>ub1</span><span class=A>;<br>
+   <br>
+ </span><span class=B>// Macro </span><span class=A><br>
+ </span><span class=C>macro Grad2(phi)[dx(phi), dy(phi)] // EOM</span><span class=A><br>
+ <br>
+ </span><span class=B>//derivées</span><span class=A><br>
+  </span><span class=F>ud1</span><span class=A> = 1/</span><span class=F>dt</span><span class=A>*(</span><span class=F>u1</span><span class=A>-</span><span class=F>u0</span><span class=A>);<br>
+  </span><span class=F>vd1</span><span class=A> = 1/</span><span class=F>dt</span><span class=A>*(</span><span class=F>v1</span><span class=A>-</span><span class=F>v0</span><span class=A>);<br>
+  <br>
+  </span><span class=F>ud0</span><span class=A> = </span><span class=F>c</span><span class=A>/</span><span class=F>dt</span><span class=A>*(</span><span class=F>u1chap</span><span class=A>-</span><span class=F>u0</span><span class=A>); <br>
+<br>
+  </span><span class=B>//moyen</span><span class=A><br>
+  </span><span class=F>ub1</span><span class=A> = 1/2*(</span><span class=F>u1</span><span class=A>+</span><span class=F>u0</span><span class=A>);<br>
+  </span><span class=F>vb1</span><span class=A> = 1/2*(</span><span class=F>v1</span><span class=A>+</span><span class=F>v0</span><span class=A>);<br>
+<br>
+ </span><span class=B>// func f0 et f1</span><span class=A><br>
+ </span><span class=G>func</span><span class=A>  </span><span class=F>f0</span><span class=A> = </span><span class=F>u0</span><span class=A>*(1-</span><span class=F>u0</span><span class=A>)*(</span><span class=F>u0</span><span class=A>-</span><span class=F>beta</span><span class=A>);<br>
+ </span><span class=G>func</span><span class=A>  </span><span class=F>f1</span><span class=A> = </span><span class=F>u1chap</span><span class=A>*(1-</span><span class=F>u1chap</span><span class=A>)*(</span><span class=F>u1chap</span><span class=A>-</span><span class=F>beta</span><span class=A>);<br>
+<br>
+ </span><span class=B>//second membre</span><span class=A><br>
+ </span><span class=G>func</span><span class=A> </span><span class=F>g0</span><span class=A> = </span><span class=F>lambda</span><span class=A>*(</span><span class=F>f0</span><span class=A>-</span><span class=F>v1</span><span class=A>);<br>
+ </span><span class=G>func</span><span class=A> </span><span class=F>g1</span><span class=A> = </span><span class=F>lambda</span><span class=A>*(</span><span class=F>f1</span><span class=A>-</span><span class=F>v1</span><span class=A>);<br>
+ </span><span class=G>func</span><span class=A> </span><span class=F>g2</span><span class=A> = </span><span class=F>lambda</span><span class=A>*(</span><span class=F>delta</span><span class=A>*</span><span class=F>u0</span><span class=A>-</span><span class=F>gamma</span><span class=A>*</span><span class=F>v1</span><span class=A>);<br>
+<br>
+ </span><span class=G>solve</span><span class=A> </span><span class=F>dask1</span><span class=A>(</span><span class=F>v1</span><span class=A>, </span><span class=F>phi</span><span class=A>, </span><span class=G>solver</span><span class=A>=</span><span class=G>UMFPACK</span><span class=A>) = </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)(1/</span><span class=F>dt</span><span class=A>*</span><span class=F>v1</span><span class=A>*</span><span class=F>phi</span><span class=A>)<br>
+                                            - </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)(1/</span><span class=F>dt</span><span class=A>*</span><span class=F>v0</span><span class=A>*</span><span class=F>phi</span><span class=A>)<br>
+                                       </span><span class=B>//    + int2d(Th)( Grad2(vb1)'*Grad2(phi) )   </span><span class=A><br>
+                                       </span><span class=B>//    + int2d(Th)( b*(dx(v1)*dx(phi)+dy(v1)*dy(phi)) )</span><span class=A><br>
+                                       </span><span class=B>//    + int2d(Th)( b*(dx(v0)*dx(phi)+dy(v0)*dy(phi)) )</span><span class=A><br>
+                                            + </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)( </span><span class=F>b</span><span class=A>*</span><span class=C>Grad2(v1)</span><span class=A>'*</span><span class=C>Grad2(phi)</span><span class=A> ) <br>
+                                            + </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)( </span><span class=F>b</span><span class=A>*</span><span class=C>Grad2(v0)</span><span class=A>'*</span><span class=C>Grad2(phi)</span><span class=A> ) <br>
+                                            - </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)(</span><span class=F>lambda</span><span class=A>*</span><span class=F>delta</span><span class=A>*</span><span class=F>u0</span><span class=A>*</span><span class=F>phi</span><span class=A>)<br>
+                                            + </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)(</span><span class=F>lambda</span><span class=A>*</span><span class=F>gamma</span><span class=A>*</span><span class=F>v1</span><span class=A>*</span><span class=F>phi</span><span class=A>)<br>
+                                            + </span><span class=G>on</span><span class=A>(</span><span class=F>dirhomo</span><span class=A>, </span><span class=F>v1</span><span class=A>=0);<br>
+  <br>
+ </span><span class=G>solve</span><span class=A> </span><span class=F>dask2</span><span class=A>(</span><span class=F>u1chap</span><span class=A>, </span><span class=F>phi</span><span class=A>, </span><span class=G>solver</span><span class=A>=</span><span class=G>UMFPACK</span><span class=A>) = </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)(</span><span class=F>c</span><span class=A>/</span><span class=F>dt</span><span class=A>*</span><span class=F>u1chap</span><span class=A>*</span><span class=F>phi</span><span class=A>)<br>
+                                               - </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)(</span><span class=F>c</span><span class=A>/</span><span class=F>dt</span><span class=A>*</span><span class=F>u0</span><span class=A>*</span><span class=F>phi</span><span class=A>) <br>
+                                               + </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)(</span><span class=C>Grad2(u1chap)</span><span class=A>'*</span><span class=C>Grad2(phi)</span><span class=A>) <br>
+                                               - </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)(</span><span class=F>lambda</span><span class=A>*</span><span class=F>f0</span><span class=A>*</span><span class=F>phi</span><span class=A>)<br>
+                                               + </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)(</span><span class=F>lambda</span><span class=A>*</span><span class=F>v1</span><span class=A>*</span><span class=F>phi</span><span class=A>)<br>
+                                               + </span><span class=G>on</span><span class=A>(</span><span class=F>dirhomo</span><span class=A>, </span><span class=F>u1chap</span><span class=A>=0);<br>
+ <br>
+ </span><span class=G>solve</span><span class=A> </span><span class=F>dask3</span><span class=A>(</span><span class=F>u1</span><span class=A>, </span><span class=F>phi</span><span class=A>, </span><span class=G>solver</span><span class=A>=</span><span class=G>UMFPACK</span><span class=A>) = </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)(1/</span><span class=F>dt</span><span class=A>*</span><span class=F>u1</span><span class=A>*</span><span class=F>phi</span><span class=A>) <br>
+                                           - </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)(1/</span><span class=F>dt</span><span class=A>*</span><span class=F>u0</span><span class=A>*</span><span class=F>phi</span><span class=A>)<br>
+                                           + </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)( </span><span class=F>b</span><span class=A>*</span><span class=C>Grad2(u1)</span><span class=A>'*</span><span class=C>Grad2(phi)</span><span class=A> ) <br>
+                                           + </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)( </span><span class=F>b</span><span class=A>*</span><span class=C>Grad2(u0)</span><span class=A>'*</span><span class=C>Grad2(phi)</span><span class=A> ) <br>
+                                           - </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)(</span><span class=F>lambda</span><span class=A>*</span><span class=F>f1</span><span class=A>*</span><span class=F>phi</span><span class=A>)<br>
+                                           + </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)(</span><span class=F>lambda</span><span class=A>*</span><span class=F>v1</span><span class=A>*</span><span class=F>phi</span><span class=A>)<br>
+                                           + </span><span class=G>on</span><span class=A>(</span><span class=F>dirhomo</span><span class=A>, </span><span class=F>u1</span><span class=A>=0);<br>
+<br>
+  </span><span class=F>dask1</span><span class=A>;<br>
+  </span><span class=F>dask2</span><span class=A>;<br>
+  </span><span class=F>dask3</span><span class=A>;<br>
+ </span><span class=G>plot</span><span class=A>(</span><span class=F>u1</span><span class=A>);<br>
+ </span><span class=G>plot</span><span class=A>(</span><span class=F>u1chap</span><span class=A>);<br>
+ </span><span class=G>plot</span><span class=A>(</span><span class=F>v1</span><span class=A>);<br>
+  <br>
+  </span><span class=E>Vh</span><span class=A> </span><span class=F>u</span><span class=A>, </span><span class=F>v</span><span class=A>, </span><span class=F>uchap</span><span class=A>, </span><span class=F>ud</span><span class=A>, </span><span class=F>vd</span><span class=A>;<br>
+<br>
+  </span><span class=G>for</span><span class=A>(</span><span class=G>real</span><span class=A> </span><span class=F>t</span><span class=A>=2; </span><span class=F>t</span><span class=A><=</span><span class=F>T</span><span class=A>; </span><span class=F>t</span><span class=A>+=</span><span class=F>dt</span><span class=A>)<br>
+   {    <br>
+    </span><span class=F>uchap</span><span class=A> = 1/2*(3*</span><span class=F>u1</span><span class=A>-</span><span class=F>u0</span><span class=A>);<br>
+   </span><span class=G>func</span><span class=A>  </span><span class=F>f</span><span class=A> = </span><span class=F>uchap</span><span class=A>*(1-</span><span class=F>uchap</span><span class=A>)*(</span><span class=F>uchap</span><span class=A>-</span><span class=F>beta</span><span class=A>);<br>
+  <br>
+    </span><span class=F>ud</span><span class=A> = 1/</span><span class=F>dt</span><span class=A>*(</span><span class=F>u</span><span class=A>-</span><span class=F>u1</span><span class=A>);<br>
+    </span><span class=F>vd</span><span class=A> = 1/</span><span class=F>dt</span><span class=A>*(</span><span class=F>v</span><span class=A>-</span><span class=F>v1</span><span class=A>);<br>
+ <br>
+    </span><span class=G>func</span><span class=A> </span><span class=F>G1</span><span class=A> = </span><span class=F>lambda</span><span class=A>*(</span><span class=F>f</span><span class=A>-</span><span class=F>v</span><span class=A>);<br>
+    </span><span class=G>func</span><span class=A> </span><span class=F>G2</span><span class=A> = </span><span class=F>lambda</span><span class=A>*(</span><span class=F>delta</span><span class=A>*</span><span class=F>u1</span><span class=A>-</span><span class=F>gamma</span><span class=A>*</span><span class=F>v</span><span class=A>);<br>
+<br>
+  </span><span class=G>solve</span><span class=A> </span><span class=F>dask4</span><span class=A>(</span><span class=F>u</span><span class=A>, </span><span class=F>phi</span><span class=A>, </span><span class=G>solver</span><span class=A>=</span><span class=G>UMFPACK</span><span class=A>) = </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)(1/</span><span class=F>dt</span><span class=A>*</span><span class=F>u</span><span class=A>*</span><span class=F>phi</span><span class=A>) <br>
+                                         - </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)(1/</span><span class=F>dt</span><span class=A>*</span><span class=F>u1</span><span class=A>*</span><span class=F>phi</span><span class=A>)<br>
+                                         + </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)( </span><span class=F>b</span><span class=A>*</span><span class=C>Grad2(u)</span><span class=A>'*</span><span class=C>Grad2(phi)</span><span class=A> ) <br>
+                                         + </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)( </span><span class=F>b</span><span class=A>*</span><span class=C>Grad2(u1)</span><span class=A>'*</span><span class=C>Grad2(phi)</span><span class=A> ) <br>
+                                         - </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)(</span><span class=F>lambda</span><span class=A>*</span><span class=F>f</span><span class=A>*</span><span class=F>phi</span><span class=A>)<br>
+                                         + </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)(</span><span class=F>lambda</span><span class=A>*</span><span class=F>v</span><span class=A>*</span><span class=F>phi</span><span class=A>)<br>
+                                         + </span><span class=G>on</span><span class=A>(</span><span class=F>dirhomo</span><span class=A>, </span><span class=F>u</span><span class=A>=0);<br>
+ <br>
+  </span><span class=G>solve</span><span class=A> </span><span class=F>dask5</span><span class=A>(</span><span class=F>v</span><span class=A>, </span><span class=F>phi</span><span class=A>, </span><span class=G>solver</span><span class=A>=</span><span class=G>UMFPACK</span><span class=A>) = </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)(1/</span><span class=F>dt</span><span class=A>*</span><span class=F>v</span><span class=A>*</span><span class=F>phi</span><span class=A>)<br>
+                                            - </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)(1/</span><span class=F>dt</span><span class=A>*</span><span class=F>v1</span><span class=A>*</span><span class=F>phi</span><span class=A>)<br>
+                                            + </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)( </span><span class=F>b</span><span class=A>*</span><span class=C>Grad2(v)</span><span class=A>'*</span><span class=C>Grad2(phi)</span><span class=A> ) <br>
+                                            + </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)( </span><span class=F>b</span><span class=A>*</span><span class=C>Grad2(v1)</span><span class=A>'*</span><span class=C>Grad2(phi)</span><span class=A> ) <br>
+                                            - </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)(</span><span class=F>lambda</span><span class=A>*</span><span class=F>delta</span><span class=A>*</span><span class=F>u1</span><span class=A>*</span><span class=F>phi</span><span class=A>)<br>
+                                            + </span><span class=G>int2d</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=G>optimize</span><span class=A>=0)(</span><span class=F>lambda</span><span class=A>*</span><span class=F>gamma</span><span class=A>*</span><span class=F>v</span><span class=A>*</span><span class=F>phi</span><span class=A>)<br>
+                                            + </span><span class=G>on</span><span class=A>(</span><span class=F>dirhomo</span><span class=A>, </span><span class=F>v</span><span class=A>=0);<br>
+ <br>
+<br>
+    </span><span class=F>dask4</span><span class=A>; <br>
+    </span><span class=F>dask5</span><span class=A>;<br>
+   <br>
+    </span><span class=G>plot</span><span class=A>(</span><span class=F>u</span><span class=A>, </span><span class=G>wait</span><span class=A>=1, </span><span class=G>cmm</span><span class=A>=</span><span class=D>"t="</span><span class=A>+</span><span class=F>t</span><span class=A>+</span><span class=D>"[sec]"</span><span class=A>);<br>
+    </span><span class=G>plot</span><span class=A>(</span><span class=F>v</span><span class=A>, </span><span class=G>wait</span><span class=A>=1, </span><span class=G>cmm</span><span class=A>=</span><span class=D>"t="</span><span class=A>+</span><span class=F>t</span><span class=A>+</span><span class=D>"[sec]"</span><span class=A>);<br>
+<br>
+    </span><span class=F>u0</span><span class=A> = </span><span class=F>u1</span><span class=A>;<br>
+    </span><span class=F>u1</span><span class=A> = </span><span class=F>u</span><span class=A>;<br>
+ </span><span class=B>//   v0 = v1;</span><span class=A><br>
+    </span><span class=F>v1</span><span class=A> = </span><span class=F>v</span><span class=A>;<br>
+  </span><span class=G>savemesh</span><span class=A>(</span><span class=F>Th</span><span class=A>,</span><span class=D>"dask.msh"</span><span class=A>);<br>
+  </span><span class=C>ffSaveVh(Th,Vh,"dask_Vh.txt")</span><span class=A>;<br>
+  </span><span class=C>ffSaveData(u,"dask_u.txt")</span><span class=A>;<br>
+  </span><span class=C>ffSaveData(v,"dask_v.txt")</span><span class=A>;<br>
+  };<br>
+</span><span class=B>// cout << " CPU time = " << clock()-cpu << endl;
+</span></p>
+</body>
+</html>

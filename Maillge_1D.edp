@@ -1,0 +1,22 @@
+
+ // abscisses
+real a=0, b=1; // intervalle
+int N=11; // nombre de points de discrétisation
+real h=(b-a)/(N-1); // pas de discrétisation
+real [int] xx(a:h:b);// abscisses = maillage 1D
+cout <<"abscisses " << xx << endl;
+cout <<"dimension vecteur n=" << xx.n << endl;
+
+// valeurs
+int n=xx.n ; // la vraie dimension du vecteur (attention aux erreurs d’arrondi)
+real [int] yy(n);
+for(int i=0; i < n; i++)
+yy(i) =sin(pi*xx(i))+cos(pi*xx(i));
+cout <<"valeurs yy " << yy << endl;
+
+// ecriture dans un fichier (deux colonnes : x et f(x) pour chaque abscisse x)
+{
+ofstream fout("resultat.dat");
+for(int i=0;i < n ; i++)
+fout << xx(i) <<" " << yy(i)<<endl ;
+}

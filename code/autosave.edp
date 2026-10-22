@@ -1,0 +1,120 @@
+ /* convective_rolls.edp Vortex caused by free convection
+ *
+ *  Solves the Laplace Equation on a parallel plate capacitor boundary.
+ *  P1 Elements are used in written in order to be plot with Matlab / Octave.
+ *
+ * Author: Chloros2 <chloros2@gmx.de>
+ * Created: 2018-05-19
+ *
+ * Copyright (C) 2018 Chloros2 <chloros2@gmx.de>
+ *
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hopeC that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see
+ * <https://www.gnu.org/licenses/>.
+ *
+ */
+
+include "ffmatlib.idp"
+
+load "UMFPACK64"; 
+
+// parameters
+  real lambda=1; 
+  real gamma=0.1;
+  real beta = 0.2;
+  real r=(beta-1)^2/4;
+  cout<<"r="<<r<<endl;
+  real delta=r*gamma;
+  cout<<"delta="<<delta<<endl;
+  int n=70;
+  int[int] labs=[1,1,1,1];
+  real dt = 0.02;
+  real d1=4;
+  real d2=4;
+  real T=100;
+  int c=2;
+  int e=3;
+  real b=0.5;
+  func data1=sin(x*y);
+  func data2=cos(x*y);  
+
+// mesh
+ mesh Th=square(n,n,[350*x,350*y],label=labs);
+ plot(Th);
+ 
+ //fespace
+ fespace Vh(Th,P2);
+ Vh  v1, u1, phi, u1chap, f, f1, f0, u0, v0, u, v, up;
+  u0 = data1;
+  v0 = data2;
+ plot(u0,wait=1, ColorScheme=2, cmm="u0 a t=" +(0), fill=1);
+ plot(v0,wait=1, ColorScheme=2,  cmm="v0 a t=" +(0), fill=1);
+
+  savemesh(Th,"pattern1.msh");
+  ffSaveVh(Th,Vh,"pattern1_Vh.txt");
+
+ // Macro 
+ macro Grad2(phi)[dx(phi), dy(phi)] // EOM
+
+ // func f0 et f1
+   f0 = -u0^3+(1+beta)*u0^2-beta*u0;
+// cout<<"f0="<<f0<<endl;
+   
+ solve dask1(v1, phi, solver=UMFPACK) = int2d(Th)( v1*phi/dt+d2*b*Grad2(v1)'*Grad2(phi))
+                                            - int2d(Th)( v0*phi/dt-d2*b*Grad2(v0)'*Grad2(phi))
+                                            - int2d(Th)( lambda*delta*u0*phi )+int2d(Th)( lambda*gamma*v1*phi )
+                                            + on(labs, v1=0);
+  
+ solve dask2(u1chap, phi, solver=UMFPACK)=int2d(Th)( c*u1chap*phi/dt+d1*Grad2(u1chap)'*Grad2(phi) )
+                                             -int2d(Th)( c*u0*phi/dt ) 
+                                               - int2d(Th)(lambda*f0*phi)
+                                               + int2d(Th)(lambda*v1*phi)
+                                               + on(labs, u1chap=0);
+ 
+  f1 = -u1chap^3+(1+beta)*u1chap^2-beta*u1chap;
+// cout<<"f1="<<f1<<endl;
+ solve dask3(u1, phi, solver=UMFPACK) = int2d(Th)(u1*phi/dt+d1*b*Grad2(u1)'*Grad2(phi))
+                                         - int2d(Th)(u0*phi/dt-d1*b*Grad2(u0)'*Grad2(phi)) 
+                                         - int2d(Th)(lambda*f1*phi)
+                                         + int2d(Th)( lambda*v1*phi )
+                                         + on(labs, u1=0);
+ 
+  plot(u1, wait=1, ColorScheme=2, cmm="v a t=" +(1), fill=1 );
+  plot(v1, wait=1, ColorScheme=2, cmm="v a t=" +(1), fill=1 );
+ 
+ problem dask4(v, phi, solver=UMFPACK) = int2d(Th)(v*phi/dt+d2*b*Grad2(v)'*Grad2(phi))
+                                            - int2d(Th)(v1*phi/dt-d2*b*Grad2(v1)'*Grad2(phi)) 
+                                            - int2d(Th)(lambda*delta*u1*phi)+int2d(Th)(lambda*gamma*v*phi)
+                                            + on(labs, v=0);
+     up = b*(e*u1-u0);
+    f = -up^3+(1+beta)*up^2-beta*up;
+ problem dask5(u, phi, solver=UMFPACK) = int2d(Th)(u*phi/dt + d1*b*Grad2(u)'*Grad2(phi))
+                                         - int2d(Th)(u1*phi/dt - d1*b*Grad2(u1)'*Grad2(phi)) 
+                                         - int2d(Th)(lambda*f*phi)
+                                         + int2d(Th)( lambda*v*phi )
+                                         + on(labs, u=0); 
+ 
+  for(real t=2; t<=T; t+=dt)
+   {                                                  
+    dask4;
+    dask5;
+      v1=v;
+      u0=u1;
+      u1=u;
+    plot(u, wait=1, ColorScheme=2, cmm="u a t=" +(t), fill=1 );
+    plot(v, wait=1, ColorScheme=2, cmm="v a t=" +(t), fill=1 );
+    up = b*(e*u1-u0);
+    f = -up^3+(1+beta)*up^2-beta*up;
+  };
+  ffSaveData(u,"pattern1_u.txt");
+  ffSaveData(v,"pattern1_v.txt");

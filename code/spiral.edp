@@ -1,0 +1,81 @@
+ /* convective_rolls.edp Vortex caused by free convection
+ *
+ *  Solves the Laplace Equation on a parallel plate capacitor boundary.
+ *  P1 Elements are used in written in order to be plot with Matlab / Octave.
+ *
+ * Author: Chloros2 <chloros2@gmx.de>
+ * Created: 2018-05-19
+ *
+ * Copyright (C) 2018 Chloros2 <chloros2@gmx.de>
+ *
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hopeC that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see
+ * <https://www.gnu.org/licenses/>.
+ *
+ */
+
+
+include "ffmatlib.idp"
+
+load "UMFPACK64";
+
+ // prametres 
+  int n=80; 
+  int L=1;    
+ real a1 = 2.2, a2 = 2.5, amplitud1 = 0.5, amplitud2 = 0.05;
+
+  int[int] labs=[1,1,1,1];
+  mesh Th1 = square(n,n,[3*x,3*y],label=labs);
+//  plot(Th1);
+
+ border g1(t=1, 2){x=t; y=1; label=2;};
+ border g2(t=1, 1.333){x=2; y=t; label=2;};
+ border g3(t=2, 1.25){x=t; y=1.333; label=2;};
+ border g4(t=1.333, 1.666){x=1.25; y=t; label=2;};
+ border g5(t=1.25, 2){x=t; y=1.666; label=2;};
+ border g6(t=1.666, 2){x=2; y=t; label=2;};
+ border g7(t=2, 1){x=t; y=2; label=2;};
+ border g8(t=2, 1){x=1; y=t; label=2;};
+ mesh Th2 = buildmesh ( g1(n)+g2(n)+g3(n)+g4(n)+g5(n)+g6(n)+g7(n)+g8(n) );
+ mesh Th = Th1 + Th2; 
+ plot(Th, wait=1, ColorScheme=2); 
+
+ fespace Vh(Th, P2);
+ Vh u0, v0, b3, b0, b1, b2;
+   b1 = 1*(1<=x&x<=2&1<=y&y<=1.333);
+   b2 = 1*(1<x&x<2&1.666<=y&y<=2);
+   b3 = 1*(1<=x&x<=1.25&1.333<=y&y<=1.666);
+   v0 = b1+b2+b3;
+   u0 = (y>2.0)*(y<2.4)*amplitud1*exp(-((y-a1)/0.1)^2) - (y<2.99)*(y>2.0)*amplitud2*exp(-((y-a2)/0.3)^2);
+   int soportewh = Th( (x^4+x^5)/2, (y^5+y^6)/2 ).region;
+   b0 = (region == soportewh)+(y<2.99)*(y>2.0)*0.05*exp(-((y-a2)/0.3)^2) ;
+
+ plot(u0, wait =1, ColorScheme=2, fill=1, dim=3);
+ plot(v0, wait =1, ColorScheme=2, fill=1, dim=3);
+ plot(b0, wait =1, ColorScheme=2, fill=1, dim=3);
+      
+ cout<<"u0="<<u0<<endl;
+ cout<<"v0="<<v0<<endl;
+ cout<<"b0="<<b0<<endl;
+
+ Th.nt;   // nombre de triangle
+  cout<<"Th.nt="<<Th.nt<<endl ; // On affiche Th.nt
+ Th.nv;   // nombre de noeuds
+  cout<<"Th.nv="<<Th.nv<<endl ; // On affiche Th.nv
+  //  Th[i][j];  // Sommet j du triangle i
+ 
+ savemesh(Th,"spiral.msh");
+ ffSaveVh(Th,Vh,"spiral_Vh.txt");
+ ffSaveData(u0,"spiral_u0.txt");
+ ffSaveData(v0,"spiral_v0.txt");
+ ffSaveData(b0,"spiral_b0.txt");
